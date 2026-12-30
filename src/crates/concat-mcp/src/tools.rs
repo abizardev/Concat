@@ -82,6 +82,9 @@ pub enum Action {
     Mask,
     /// `preview.frame`, as an image.
     PreviewFrame,
+    /// `captions_transcribe_assemblyai`: upload a clip's sound to
+    /// AssemblyAI with the caller's own key, poll, and place captions.
+    AssemblyAi,
 }
 
 /// How a reply is shown to the agent.
@@ -405,6 +408,15 @@ pub fn catalogue() -> Vec<Tool> {
             idempotent: false,
             action: Action::Captions,
         },
+        Tool {
+            name: "captions_transcribe_assemblyai",
+            title: "Transcribe with AssemblyAI",
+            description: "Transcribes one video or audio clip with the user's own AssemblyAI API key: uploads the clip's media, submits it with `model` (speech_models), polls until completed, converts the word timestamps from milliseconds into the clip's own sound coordinates, and places the captions on the timeline in one undoable step. The key is required in the arguments from the settings UI and is never stored or written to the project. Use path and clipId from timeline_read. `baseUrl` defaults to https://api.assemblyai.com and can be set to https://api.eu.assemblyai.com.",
+            read_only: false,
+            destructive: false,
+            idempotent: false,
+            action: Action::AssemblyAi,
+        },
         command(
             "keyframe_set",
             "Set a keyframe",
@@ -670,6 +682,7 @@ fn input_schema(schemas: &Schemas, tool: &Tool) -> Option<Value> {
             Some(schema)
         }
         Action::PreviewFrame => schemas.method("preview.frame"),
+        Action::AssemblyAi => crate::assemblyai::schema(schemas),
         Action::Mask => {
             let update = schemas.command("updateClip")?;
             let mut masks = update
@@ -780,6 +793,7 @@ fn run(tool: &Tool, arguments: Value, context: Context<'_>) -> Result<Outcome, A
         }
         Action::ExportWait => export_wait(arguments, backend, context.cancelled, context.progress),
         Action::PreviewFrame => preview(arguments, backend),
+        Action::AssemblyAi => crate::assemblyai::transcribe(arguments, backend).map(Outcome::json),
         Action::Mask => {
             let result = backend.call(mask(arguments)?)?;
             Ok(Outcome::json(summary::view(&result)))
@@ -1091,6 +1105,10 @@ mod tests {
                 json!({ "path": "/tmp/Cut", "captions": [{ "start": 0.0, "end": 1.5, "text": "Hi" }], "style": { "color": "#ffff00" }, "offsetY": 0.3 }),
             ),
             (
+                "captions_transcribe_assemblyai",
+                json!({ "path": "/tmp/Cut", "clipId": "c1", "apiKey": "test-key", "model": "universal-3-5-pro" }),
+            ),
+            (
                 "keyframe_set",
                 json!({ "path": "/tmp/Cut", "clipId": "c1", "property": "scale", "at": 0.0, "value": 1.0, "ease": [0.42, 0.0, 0.58, 1.0] }),
             ),
@@ -1212,6 +1230,7 @@ mod tests {
                     request("export.status", sample)
                 }
                 Action::PreviewFrame => request("preview.frame", sample.clone()),
+                Action::AssemblyAi => continue,
                 Action::Mask => mask(sample.clone()),
             };
             let built = built.unwrap_or_else(|error| panic!("{name}: {error}"));

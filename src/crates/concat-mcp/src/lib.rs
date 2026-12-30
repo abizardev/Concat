@@ -17,6 +17,7 @@
 //! server when the Automation page has it on, or an API in this process
 //! when it does not.
 
+pub mod assemblyai;
 pub mod backend;
 pub mod protocol;
 pub mod schema;

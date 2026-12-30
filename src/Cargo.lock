@@ -1375,6 +1375,7 @@ dependencies = [
  "concat-server",
  "serde_json",
  "tempfile",
+ "ureq 2.12.1",
 ]
 
 [[package]]
@@ -1415,6 +1416,14 @@ dependencies = [
  "thiserror 2.0.20",
  "uniffi",
  "wgpu",
+]
+
+[[package]]
+name = "concat-panel"
+version = "0.2.15"
+dependencies = [
+ "serde_json",
+ "ureq 2.12.1",
 ]
 
 [[package]]
